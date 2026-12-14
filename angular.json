@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {"analytics": false},
+  "projects": {
+    "blessingsoul": {
+      "projectType": "application", "root": "", "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts", "index": "src/index.html", "tsConfig": "tsconfig.json",
+            "assets": [{"glob": "**/*", "input": "public"}], "styles": ["src/styles.css"],
+            "outputPath": "dist/blessingsoul"
+          },
+          "configurations": {
+            "production": {
+            "serviceWorker": "ngsw-config.json", "outputHashing": "all",
+            "optimization": {"scripts": true, "styles": {"minify": true, "inlineCritical": false}},
+            "budgets": [{"type":"initial","maximumWarning":"350kB","maximumError":"550kB"}]
+          },
+            "development": {"optimization": false, "sourceMap": true}
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {"buildTarget": "blessingsoul:build:development"}
+        }
+      }
+    }
+  }
+}

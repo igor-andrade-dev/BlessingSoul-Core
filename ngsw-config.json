@@ -1,0 +1,8 @@
+{
+  "index": "/index.html",
+  "navigationUrls": ["/**", "!/api/**", "!/admin", "!/admin/**", "!/live", "!/runtime-config.json"],
+  "assetGroups": [
+    {"name": "app", "installMode": "prefetch", "resources": {"files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js", "/marca.svg", "/icone-*.png"]}},
+    {"name": "arte", "installMode": "lazy", "resources": {"files": ["/horizonte.webp"]}}
+  ]
+}

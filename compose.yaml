@@ -1,0 +1,39 @@
+services:
+  api:
+    build: { context: ., target: api }
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: development
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8080}
+      APPROVED_AUDIO_HOSTS: ${APPROVED_AUDIO_HOSTS:-}
+      MAX_UPLOAD_MIB: ${MAX_UPLOAD_MIB:-20}
+      MAX_LIBRARY_MIB: ${MAX_LIBRARY_MIB:-250}
+      MONTHLY_EGRESS_MIB: ${MONTHLY_EGRESS_MIB:-1024}
+      MAX_FILE_CONNECTIONS: ${MAX_FILE_CONNECTIONS:-10}
+      RTMP_URL: ${RTMP_URL:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_HOST: ${R2_PUBLIC_HOST:-}
+      R2_CLASS_A_LIMIT: ${R2_CLASS_A_LIMIT:-500000}
+      VIDEO_PRESET: ${VIDEO_PRESET:-480}
+      VIDEO_FPS: ${VIDEO_FPS:-15}
+    volumes: [radio:/data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+    logging: &logs
+      options: { max-size: "5m", max-file: "2" }
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logs
+volumes:
+  radio:

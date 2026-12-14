@@ -1,0 +1,41 @@
+{
+  "name": "blessingsoul",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26"
+  },
+  "scripts": {
+    "dev": "ng serve --proxy-config infra/proxy.dev.json",
+    "api": "node --env-file-if-exists=.env server/index.mjs",
+    "build": "ng build",
+    "lint": "eslint src server broadcast scripts test && tsc --noEmit",
+    "test": "node --test",
+    "admin": "node --env-file-if-exists=.env server/create-admin.mjs",
+    "build:pages": "npm run build && node scripts/pages.mjs"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^10.3.0",
+    "fastify": "^5.7.0"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/compiler-cli": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "@angular/service-worker": "22.3.2",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.8.1",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.60.0"
+  }
+}

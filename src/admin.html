@@ -1,0 +1,183 @@
+<main class="admin-shell">
+  <header class="admin-head">
+    <a class="brand" routerLink="/"><img src="/marca.svg" width="42" height="42" alt=""><span>Blessing<span class="gold">Soul</span><small>RÁDIO GOSPEL</small></span></a>
+    @if (session()) { <button class="secondary" (click)="signOut()" [disabled]="busy() || loading()">Sair</button> }
+    @else { <a class="secondary" routerLink="/">Voltar à rádio</a> }
+  </header>
+  @if (!session() && loading()) { <p role="status">Verificando sessão…</p> }
+  @else if (!session()) {
+    <section class="panel login-panel">
+      <h1>Área administrativa</h1>
+      <form (ngSubmit)="signIn()" ngNativeValidate>
+        <label for="admin-login">Usuário</label>
+        <input id="admin-login" name="login" autocomplete="username" [(ngModel)]="loginForm.login" required maxlength="60">
+        <label for="admin-password">Senha</label>
+        <input id="admin-password" name="password" type="password" autocomplete="current-password" [(ngModel)]="loginForm.password" required maxlength="128">
+        <button class="primary" type="submit" [disabled]="busy()">Entrar</button>
+      </form>
+    </section>
+  } @else {
+    <h1>Painel da rádio</h1>
+    <p class="muted">Sessão de {{ session()?.login }}</p>
+    <nav class="admin-tabs" aria-label="Opções do painel">
+      @for (item of tabs; track item) {
+        @if (!adminOnly(item) || session()?.role === 'admin') {
+          <button class="secondary" [class.selected]="tab() === item" (click)="open(item)" [disabled]="busy() || loading()">{{ item }}</button>
+        }
+      }
+    </nav>
+    <section class="panel admin-panel">
+      <h2>{{ tab() }}</h2>
+      @if (loading()) { <p role="status">Carregando…</p> }
+      <fieldset [disabled]="busy() || loading()">
+      @switch (tab()) {
+        @case ('Visão geral') {
+          @if (dashboard(); as state) {
+            <div class="metrics">
+              <div><small>Sinal da rádio</small><strong>{{ state.radio.status === 'live' ? 'Programação ativa' : 'Fora do ar' }}</strong></div>
+              <div><small>Conexões de áudio local</small><strong>{{ state.resources.activeFiles }}</strong></div>
+              <div><small>CPU do contêiner</small><strong>{{ state.resources.cpuPercent === null ? '—' : (state.resources.cpuPercent | number:'1.0-1') + '%' }}</strong><small>Node.js {{ state.resources.nodeCpuPercent | number:'1.0-1' }}%</small></div>
+              <div><small>Memória</small><strong>{{ units(state.resources.memory) }} / {{ units(state.resources.memoryLimit) }}</strong></div>
+              <div><small>Disco livre</small><strong>{{ units(state.resources.storageFree) }} / {{ units(state.resources.storageBytes) }}</strong></div>
+              <div><small>{{ state.resources.r2 ? 'Acervo (R2 Standard)' : 'Acervo local' }}</small><strong>{{ units(state.resources.libraryBytes) }} / {{ units(state.resources.libraryLimit) }}</strong></div>
+              <div><small>Tráfego mensal gerenciado · {{ state.resources.month }}</small><strong>{{ units(state.resources.audioBytes + state.resources.videoBytes) }} / {{ units(state.resources.egressLimit) }}</strong><small>Arquivos {{ units(state.resources.audioBytes) }} · RTMP estimado {{ units(state.resources.videoBytes) }}</small></div>
+              @if (state.resources.r2) {
+                <div><small>Operações R2 Classe A · {{ state.resources.month }}</small><strong>{{ state.resources.r2ClassA }} / {{ state.resources.r2ClassALimit }}</strong><small>Leituras Classe B e saída R2 ficam no painel Cloudflare</small></div>
+              }
+              <div><small>Rede do contêiner desde a inicialização</small><strong>↓ {{ units(state.resources.networkIn) }} · ↑ {{ units(state.resources.networkOut) }}</strong></div>
+            </div>
+            <p>{{ state.radio.song?.title || 'Música atual indisponível' }} @if (state.radio.song?.artist) { · {{ state.radio.song?.artist }} }</p>
+            <a class="secondary" routerLink="/live" target="_blank">Abrir cena vertical <bs-icon name="external" /></a>
+          }
+        }
+        @case ('Acervo') {
+          <form (ngSubmit)="saveMusic()" ngNativeValidate>
+            <label for="track-title">Título da faixa</label><input id="track-title" name="title" required maxlength="150" [(ngModel)]="media.title">
+            <label for="track-artist">Artista</label><input id="track-artist" name="artist" maxlength="120" [(ngModel)]="media.artist">
+            <label for="track-playlist">Playlist</label><input id="track-playlist" name="playlist" required maxlength="60" [(ngModel)]="media.playlist">
+            @if (!mediaId) {
+              <label for="track-source">Fonte</label><select id="track-source" name="source" [(ngModel)]="source">
+                <option value="url">URL HTTPS direta</option><option value="file">Arquivo de áudio</option>
+              </select>
+              @if (source === 'file') {
+                <label for="track-file">Arquivo</label><input id="track-file" type="file" accept="audio/*,.m4a,.flac,.ogg" (change)="selectFile($event)">
+              } @else {
+                <label for="track-url">URL pública autorizada</label><input id="track-url" name="url" type="url" required maxlength="2048" [(ngModel)]="media.url">
+                <label for="track-duration">Duração em segundos</label><input id="track-duration" name="duration" type="number" min="1" max="3600" required [(ngModel)]="media.duration">
+                <label class="check"><input type="checkbox" name="cors" [(ngModel)]="media.cors"> A origem permite CORS para exibir o espectro.</label>
+              }
+              <label class="check"><input type="checkbox" name="authorized" required [(ngModel)]="media.authorized"> Tenho autorização para usar este áudio nas transmissões da BlessingSoul.</label>
+            }
+            <div class="form-actions"><button class="primary" type="submit">{{ mediaId ? 'Salvar alterações' : 'Cadastrar faixa' }}</button>
+              @if (mediaId) { <button type="button" class="secondary" (click)="editMusic()">Cancelar edição</button> }</div>
+          </form>
+          <ul class="admin-list">
+            @for (track of music(); track track.id) {
+              <li><strong>{{ track.title }}</strong> @if (track.artist) { · {{ track.artist }} }
+                <p class="muted">{{ track.playlist }} · {{ track.source === 'url' ? 'URL direta' : 'Arquivo local' }} · {{ track.duration_ms / 1000 | number:'1.0-0' }} s</p>
+                <button class="secondary" (click)="editMusic(track)">Editar</button>
+                <button class="secondary" (click)="removeMusic(track.id)">Excluir</button></li>
+            } @empty { <li class="muted">Nenhuma faixa cadastrada.</li> }
+          </ul>
+        }
+        @case ('Programação') {
+          <p class="muted">Horários de Brasília. Fora dos programas, o acervo inteiro toca em rotação.</p>
+          <form (ngSubmit)="saveProgram()" ngNativeValidate>
+            <label for="program-name">Nome do programa</label><input id="program-name" name="name" maxlength="100" required [(ngModel)]="program.name">
+            <label for="program-playlist">Playlist</label><select id="program-playlist" name="playlist" required [(ngModel)]="program.playlist">
+              <option value="" disabled>Selecione</option>
+              @for (playlist of playlists(); track playlist) { <option [value]="playlist">{{ playlist }}</option> }
+            </select>
+            <label for="program-day">Dia</label><select id="program-day" name="day" [(ngModel)]="program.day">
+              @for (day of days; track day; let index = $index) { <option [ngValue]="index">{{ day }}</option> }
+            </select>
+            <label for="program-start">Início</label><input id="program-start" name="start" type="time" required [(ngModel)]="program.start">
+            <label for="program-end">Fim · use 00:00 para meia-noite</label><input id="program-end" name="end" type="time" required [(ngModel)]="program.end">
+            <button class="primary" type="submit">Adicionar horário</button>
+          </form>
+          <ul class="admin-list">
+            @for (entry of programs(); track entry.id) {
+              <li><strong>{{ entry.name }}</strong>
+                <p>{{ days[entry.day] }} · {{ hour(entry.start) }} – {{ hour(entry.end) }} · {{ entry.playlist }}</p>
+                <button class="secondary" (click)="removeProgram(entry.id)">Excluir horário</button></li>
+            } @empty { <li class="muted">Nenhum programa agendado.</li> }
+          </ul>
+        }
+        @case ('Conteúdo') {
+          <form (ngSubmit)="savePost()" ngNativeValidate>
+            <label for="kind">Tipo</label><select id="kind" name="kind" [(ngModel)]="editing.kind"><option value="versiculo">Versículo</option><option value="mensagem">Mensagem</option></select>
+            <label for="body">Texto</label><textarea id="body" name="body" rows="3" maxlength="700" required [(ngModel)]="editing.body"></textarea>
+            <label for="reference">Referência</label><input id="reference" name="reference" maxlength="100" [(ngModel)]="editing.reference">
+            <label class="check"><input type="checkbox" name="published" [(ngModel)]="editing.published"> Publicado</label>
+            <div class="form-actions"><button class="primary" type="submit">{{ editing.id ? 'Salvar alterações' : 'Adicionar conteúdo' }}</button>
+            @if (editing.id) { <button type="button" class="secondary" (click)="edit()">Cancelar edição</button> }</div>
+          </form>
+          <ul class="admin-list">
+            @for (post of posts(); track post.id) {
+              <li><small>{{ post.kind === 'versiculo' ? 'Versículo' : 'Mensagem' }} · {{ post.published ? 'Publicado' : 'Rascunho' }}</small><p>{{ post.body }}</p>
+              <button class="secondary" (click)="edit(post)">Editar</button> <button class="secondary" (click)="deletePost(post.id)">Excluir</button></li>
+            } @empty { <li class="muted">Nenhum conteúdo cadastrado.</li> }
+          </ul>
+        }
+        @case ('Orações') {
+          <ul class="admin-list">
+            @for (prayer of prayers(); track prayer.id) {
+              <li><small>{{ prayer.created_at | date:'dd/MM/yyyy HH:mm':'-0300' }} · {{ prayer.status === 'novo' ? 'Novo' : 'Acolhido' }}</small><p>{{ prayer.message }}</p>
+              <button class="secondary" (click)="moderate(prayer, false)">{{ prayer.status === 'novo' ? 'Marcar como acolhido' : 'Reabrir' }}</button>
+              <button class="secondary" (click)="moderate(prayer, true)">Excluir</button></li>
+            } @empty { <li class="muted">Nenhum pedido recebido.</li> }
+          </ul>
+        }
+        @case ('Identidade') {
+          <form (ngSubmit)="saveSettings()" ngNativeValidate>
+            <label for="slogan">Slogan</label><input id="slogan" name="slogan" maxlength="80" required [(ngModel)]="settings.slogan">
+            <label for="theme">Tema da cena vertical</label><select id="theme" name="theme" [(ngModel)]="settings.theme">@for (theme of themes; track theme[0]) { <option [value]="theme[0]">{{ theme[1] }}</option> }</select>
+            <label for="tiktok">Usuário no TikTok</label><input id="tiktok" name="tiktok" maxlength="24" placeholder="blessingsoul" [(ngModel)]="settings.tiktok">
+            <label for="accent">Cor de destaque</label><input id="accent" name="accent" type="color" [(ngModel)]="settings.accent">
+            <label class="check"><input type="checkbox" name="clock" [(ngModel)]="settings.clock"> Exibir relógio na cena</label>
+            <button class="primary" type="submit">Salvar identidade</button>
+          </form>
+        }
+        @case ('Usuários') {
+          <form (ngSubmit)="createUser()" ngNativeValidate>
+            <label for="new-login">Usuário</label><input id="new-login" name="login" required minlength="3" maxlength="60" [(ngModel)]="userForm.login">
+            <label for="new-password">Senha</label><input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="14" maxlength="128" [(ngModel)]="userForm.password">
+            <label for="new-role">Permissão</label><select id="new-role" name="role" [(ngModel)]="userForm.role"><option value="editor">Editor</option><option value="admin">Administrador</option></select>
+            <button class="primary" type="submit">Criar usuário</button>
+          </form>
+          <ul class="admin-list">
+            @for (user of users(); track user.id) {
+              <li><p><strong>{{ user.login }}</strong> · {{ user.role === 'admin' ? 'Administrador' : 'Editor' }} · {{ user.active ? 'Ativo' : 'Desativado' }}</p>
+              @if (user.login !== session()?.login) { <button class="secondary" (click)="toggleUser(user)">{{ user.active ? 'Desativar' : 'Ativar' }}</button> }</li>
+            }
+          </ul>
+        }
+        @case ('Auditoria') {
+          <ul class="admin-list">
+            @for (event of events(); track event.id) {
+              <li>{{ event.actor }} · {{ event.action }} {{ event.target }} <small>{{ event.created_at | date:'dd/MM/yyyy HH:mm':'-0300' }}</small></li>
+            } @empty { <li class="muted">Nenhum evento encontrado.</li> }
+          </ul>
+        }
+        @case ('Transmissão') {
+          <p><a routerLink="/live" target="_blank" rel="noopener">Abrir fonte de navegador 9:16</a></p>
+          @if (broadcast(); as state) {
+            <p><strong>{{ name(state.state) }}</strong> · {{ state.width }} × {{ state.height }} · {{ state.fps }} FPS</p>
+            @if (state.lastProgress) { <p class="muted">Últimos quadros enviados às {{ state.lastProgress | date:'HH:mm:ss':'-0300' }}</p> }
+            @if (state.configured) {
+              <button class="primary" (click)="control('start')" [disabled]="!['idle', 'failed'].includes(state.state)">Iniciar RTMP</button>
+              <button class="secondary" (click)="control('stop')" [disabled]="['idle', 'failed', 'stopping'].includes(state.state)">Interromper</button>
+            } @else { <p class="muted">Destino RTMP pendente no servidor de vídeo.</p> }
+            <ul class="admin-list">
+              @for (event of state.events; track $index) {
+                <li><small>{{ event.at | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}</small> {{ event.message }}</li>
+              }
+            </ul>
+          } @else if (!dashboard()?.worker) { <p class="muted">O serviço RTMP é opcional. Você pode usar a cena com OBS ou captura de janela no TikTok LIVE Studio.</p> }
+        }
+      }
+      </fieldset>
+    </section>
+  }
+  <p class="form-feedback" role="status">{{ notice() }}</p>
+</main>

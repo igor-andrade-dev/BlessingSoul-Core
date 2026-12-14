@@ -1,0 +1,131 @@
+<div class="station-app" [style.--gold]="settings().accent">
+  <a class="skip" href="#inicio">Ir para o conteúdo</a>
+  <aside class="sidebar" [class.expanded]="menu()">
+    <a class="brand" href="#inicio" (click)="go('inicio')">
+      <img src="/marca.svg" alt="" width="43" height="43">
+      <span>Blessing<span class="gold">Soul</span><small>RÁDIO GOSPEL</small></span>
+    </a>
+    <nav aria-label="Menu principal">
+      <span class="nav-label">EXPLORAR</span>
+      <a href="#inicio" [class.selected]="active() === 'inicio'" [attr.aria-current]="active() === 'inicio' ? 'location' : null" (click)="go('inicio')"><bs-icon name="home" /> Início</a>
+      <a href="#tocadas" [class.selected]="active() === 'tocadas'" [attr.aria-current]="active() === 'tocadas' ? 'location' : null" (click)="go('tocadas')"><bs-icon name="clock" /> Últimas tocadas</a>
+      <a href="#programacao" [class.selected]="active() === 'programacao'" [attr.aria-current]="active() === 'programacao' ? 'location' : null" (click)="go('programacao')"><bs-icon name="calendar" /> Programação</a>
+      <a href="#fe" [class.selected]="active() === 'fe'" [attr.aria-current]="active() === 'fe' ? 'location' : null" (click)="go('fe')"><bs-icon name="book" /> Palavra de fé</a>
+      <a href="#oracao" [class.selected]="active() === 'oracao'" [attr.aria-current]="active() === 'oracao' ? 'location' : null" (click)="go('oracao')"><bs-icon name="heart" /> Pedidos de oração</a>
+    </nav>
+    <div class="sidebar-bottom">
+      @if (settings().tiktok) {
+        <a [href]="'https://www.tiktok.com/@' + settings().tiktok" target="_blank" rel="noopener noreferrer"><bs-icon name="external" /> TikTok</a>
+      }
+      @if (install()) {
+        <button class="bare" (click)="installApp()"><bs-icon name="download" /> Instalar aplicativo</button>
+      }
+      <a routerLink="/admin"><bs-icon name="shield" /> Área administrativa</a>
+    </div>
+  </aside>
+
+  <main class="station-main" id="inicio">
+    <header class="station-top">
+      <button class="icon-button mobile-menu" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-label="Abrir menu"><bs-icon [name]="menu() ? 'close' : 'menu'" /></button>
+      <a class="brand mobile-brand" href="#inicio" (click)="go('inicio')"><img src="/marca.svg" alt="" width="35" height="35"><span>Blessing<span class="gold">Soul</span></span></a>
+      <span class="station-location"><bs-icon name="radio" /> Rádio BlessingSoul</span>
+      <button class="secondary share" (click)="share()"><bs-icon name="share" /><span>Compartilhar</span></button>
+    </header>
+
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot" [class.on]="online()"></span>{{ status() }}</div>
+        <h1 id="headline">
+          @if (settings().slogan === 'Música que toca a alma.') { Música que<br><em>toca a alma.</em> }
+          @else { {{ settings().slogan }} }
+        </h1>
+        <p>Louvor, adoração e mensagens de fé para acompanhar o seu dia.</p>
+        <button class="primary" (click)="toggle()"><bs-icon [name]="audioActive() ? 'pause' : 'play'" /> {{ audioActive() ? 'Pausar rádio' : 'Ouvir rádio' }}</button>
+      </div>
+    </section>
+
+    <div class="station-grid">
+      <section class="panel history" id="tocadas" aria-labelledby="history-title">
+        <div class="section-heading"><span class="section-icon"><bs-icon name="clock" /></span><div><h2 id="history-title">Últimas tocadas</h2><p>O que passou pela nossa rádio</p></div></div>
+        @if (now()?.history?.length) {
+          <ul class="track-list">
+            @for (track of now()?.history; track $index) {
+              <li>
+                @if (track.art) { <img class="track-art" [src]="track.art" alt="" width="44" height="44" referrerpolicy="no-referrer"> }
+                @else { <span class="track-art"><bs-icon name="note" /></span> }
+                <span><strong>{{ track.title || 'Faixa sem título' }}</strong><small>{{ track.artist }}</small></span>
+                <time [attr.datetime]="track.playedAt">{{ track.playedAt | date:'HH:mm':'-0300' }}</time>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-history"><bs-icon name="note" /><p>As últimas faixas programadas aparecem aqui quando a rádio entra no ar.</p></div>
+        }
+      </section>
+
+      <section class="panel devotion" id="fe" aria-labelledby="verse-title">
+        <div class="section-heading"><span class="section-icon"><bs-icon name="book" /></span><div><h2 id="verse-title">Palavra de fé</h2><p>Uma pausa para refletir</p></div></div>
+        <blockquote>{{ devotion()?.body || 'O Senhor é o meu pastor; nada me faltará.' }}</blockquote>
+        <p class="reference">{{ devotion()?.reference || 'Salmos 23:1' }}</p>
+      </section>
+
+      <section class="panel schedule" id="programacao" aria-labelledby="schedule-title">
+        <div class="section-heading"><span class="section-icon"><bs-icon name="calendar" /></span><div><h2 id="schedule-title">Programação</h2><p>Horários de Brasília</p></div></div>
+        @if (schedule()?.stale && schedule()?.available) { <p class="muted">Agenda salva. Atualização indisponível no momento.</p> }
+        @if (schedule()?.events?.length) {
+          <ul class="track-list">
+            @for (event of schedule()?.events; track $index) {
+              <li><span class="track-art"><bs-icon name="radio" /></span><span><strong>{{ event.name }}</strong><small>{{ event.description }}</small></span>
+              <time [attr.datetime]="event.start">{{ event.start | date:'dd/MM · HH:mm':'-0300' }}</time></li>
+            }
+          </ul>
+        } @else {
+          <p class="muted panel-copy">{{ schedule()?.available ? 'Nenhum horário publicado nos próximos dias.' : 'Agenda indisponível no momento.' }}</p>
+        }
+      </section>
+
+      <section class="panel reflection" aria-labelledby="reflection-title">
+        <div class="section-heading"><span class="section-icon"><bs-icon name="heart" /></span><div><h2 id="reflection-title">Mensagens de fé</h2><p>Para levar com você</p></div></div>
+        @for (post of messages().slice(0, 3); track post.id) {
+          <p class="panel-copy">{{ post.body }} @if (post.reference) { <small>{{ post.reference }}</small> }</p>
+        } @empty {
+          <p class="panel-copy">Reserve um instante para agradecer. Às vezes, uma oração simples é tudo que conseguimos oferecer, e já é um começo.</p>
+        }
+      </section>
+
+      <section class="panel prayer" id="oracao" aria-labelledby="prayer-title">
+        <div class="section-heading"><span class="section-icon"><bs-icon name="heart" /></span><div><h2 id="prayer-title">Pedidos de oração</h2><p>Compartilhe sua intenção com nossa equipe.</p></div></div>
+        <form (ngSubmit)="pray()" ngNativeValidate>
+          <label for="prayer">Seu pedido</label>
+          <textarea id="prayer" name="message" required minlength="10" maxlength="800" rows="4" [(ngModel)]="message" placeholder="Escreva sua intenção de oração"></textarea>
+          <label class="check"><input type="checkbox" name="consent" required [(ngModel)]="consent"> <span>Autorizo a equipe de oração a ler este pedido, que será excluído do sistema após 30 dias. Evite incluir nomes, contatos ou dados sensíveis de terceiros.</span></label>
+          <button type="submit" class="primary" [disabled]="sending()">Enviar pedido <bs-icon name="arrow" /></button>
+          <p class="form-feedback" role="status">{{ prayerStatus() }}</p>
+        </form>
+      </section>
+    </div>
+
+    <footer class="station-footer"><span>BlessingSoul</span><span>{{ settings().slogan }}</span></footer>
+  </main>
+
+  @if (notice() || audio.state() === 'error') {
+    <div class="toast" role="status">{{ notice() || 'Não foi possível reproduzir o áudio. Toque em reproduzir para tentar novamente.' }}
+    @if (notice()) { <button class="icon-button" (click)="notice.set('')" aria-label="Fechar aviso"><bs-icon name="close" /></button> }</div>
+  }
+  <section class="player" aria-label="Player da rádio">
+    <div class="player-track">
+      @if (song()?.art) { <img class="player-cover" [src]="song()?.art" alt="" width="48" height="48" referrerpolicy="no-referrer"> }
+      @else { <img class="player-cover" src="/marca.svg" alt="" width="48" height="48"> }
+      <span><strong>{{ song()?.title || 'BlessingSoul' }}</strong><small>{{ song()?.artist || 'Rádio Gospel' }}</small></span>
+    </div>
+    <div class="transport">
+      <button class="play-circle" (click)="toggle()" [attr.aria-label]="audioActive() ? 'Pausar rádio' : 'Ouvir rádio'"><bs-icon [name]="audioActive() ? 'pause' : 'play'" /></button>
+      <bs-spectrum class="player-spectrum" [color]="settings().accent" [bars]="26" />
+      <span class="player-status" [class.on]="online()"><span class="dot" [class.on]="online()"></span>{{ audio.state() === 'loading' ? 'Conectando' : online() ? 'Ao vivo' : 'Fora do ar' }}</span>
+    </div>
+    <div class="volume">
+      <button class="icon-button" (click)="audio.mute()" [attr.aria-label]="audio.volume() ? 'Silenciar' : 'Ativar som'"><bs-icon [name]="audio.volume() ? 'volume' : 'mute'" /></button>
+      <input aria-label="Volume" type="range" min="0" max="1" step="0.01" [value]="audio.volume()" (input)="checkedVolume($event)">
+    </div>
+  </section>
+</div>

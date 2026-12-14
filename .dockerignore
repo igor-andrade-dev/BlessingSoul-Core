@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig.json
+!ngsw-config.json
+!public
+!public/**
+!src
+!src/**
+!infra
+!infra/nginx.conf
+!server
+!server/**
+!broadcast
+!broadcast/**
