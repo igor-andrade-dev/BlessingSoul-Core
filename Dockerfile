@@ -1,4 +1,4 @@
-FROM node:24.21.0-bookworm-slim AS build
+FROM node:26.15.0-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
@@ -12,7 +12,7 @@ COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/blessingsoul/browser /usr/share/nginx/html
 EXPOSE 8080
 
-FROM node:24.21.0-bookworm-slim AS api
+FROM node:26.15.0-bookworm-slim AS api
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists/* && install -d -m 0700 -o node -g node /data
