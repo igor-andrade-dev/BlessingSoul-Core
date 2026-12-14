@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.3.0",
-    "fastify": "^5.7.0"
+    "fastify": "^5.12.9"
   },
   "devDependencies": {
     "@angular/build": "22.3.0",
